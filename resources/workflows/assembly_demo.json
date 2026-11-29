@@ -1,0 +1,36 @@
+{
+  "id": "desktop_model_assembly",
+  "name": "桌面模型组装示例",
+  "description": "用于演示无接触步骤切换、计时和中断恢复。",
+  "version": 1,
+  "steps": [
+    {
+      "id": "prepare_parts",
+      "title": "准备零件",
+      "instruction": "将底座、支架、连接件和工具摆放在桌面上。",
+      "type": "checklist",
+      "checklist_items": ["底座", "支架", "连接件", "工具"]
+    },
+    {
+      "id": "install_support",
+      "title": "安装支架",
+      "instruction": "将支架对准底座接口，确认方向后轻轻压入。",
+      "type": "instruction"
+    },
+    {
+      "id": "hold_connection",
+      "title": "固定连接位置",
+      "instruction": "保持连接位置稳定30秒。",
+      "type": "timed",
+      "duration_seconds": 30
+    },
+    {
+      "id": "final_check",
+      "title": "完成检查",
+      "instruction": "检查连接是否牢固，并确认所有零件已经安装。",
+      "type": "checklist",
+      "checklist_items": ["连接牢固", "零件完整", "桌面已整理"]
+    }
+  ]
+}
+
