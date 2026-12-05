@@ -1,5 +1,5 @@
 from .hand import DetectedHand, HandFrame, HandLandmark
-from .interaction import InteractionAction, InteractionEvent
+from .interaction import InteractionAction, InteractionEvent, InteractionFeedback
 from .workflow import (
     StepType,
     WorkflowDefinition,
@@ -14,6 +14,7 @@ __all__ = [
     "HandLandmark",
     "InteractionAction",
     "InteractionEvent",
+    "InteractionFeedback",
     "StepType",
     "WorkflowDefinition",
     "WorkflowState",

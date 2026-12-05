@@ -8,20 +8,26 @@ class LandmarkSmoother:
         if not 0 < alpha <= 1:
             raise ValueError("alpha must be in (0, 1]")
         self.alpha = alpha
-        self._previous: dict[str, HandLandmark] = {}
+        self._previous: tuple[HandLandmark, ...] | None = None
 
-    def update(self, landmarks: dict[str, HandLandmark]) -> dict[str, HandLandmark]:
-        smoothed: dict[str, HandLandmark] = {}
-        for name, current in landmarks.items():
-            previous = self._previous.get(name, current)
-            smoothed[name] = HandLandmark(
+    def update(self, landmarks: tuple[HandLandmark, ...]) -> tuple[HandLandmark, ...]:
+        if len(landmarks) != 21:
+            raise ValueError("landmarks must contain indexes 0 through 20")
+        if self._previous is None:
+            self._previous = landmarks
+            return landmarks
+
+        smoothed = tuple(
+            HandLandmark(
                 x=self.alpha * current.x + (1 - self.alpha) * previous.x,
                 y=self.alpha * current.y + (1 - self.alpha) * previous.y,
                 z=self.alpha * current.z + (1 - self.alpha) * previous.z,
             )
+            for current, previous in zip(landmarks, self._previous, strict=True)
+        )
         self._previous = smoothed
         return smoothed
 
     def reset(self) -> None:
-        self._previous.clear()
+        self._previous = None
 

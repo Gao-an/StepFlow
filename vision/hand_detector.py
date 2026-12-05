@@ -15,17 +15,14 @@ class HandDetector(ABC):
 
 class MockHandDetector(HandDetector):
     def detect(self, frame: Any) -> HandFrame:
-        landmarks = {
-            "wrist": HandLandmark(0.50, 0.72),
-            "thumb_tip": HandLandmark(0.38, 0.45),
-            "index_tip": HandLandmark(0.46, 0.24),
-            "middle_tip": HandLandmark(0.53, 0.20),
-            "ring_tip": HandLandmark(0.60, 0.25),
-            "pinky_tip": HandLandmark(0.66, 0.34),
-        }
+        # MediaPipe canonical landmark indexes 0 through 20.
+        landmarks = tuple(
+            HandLandmark(0.50 + (index % 4) * 0.03, 0.72 - index * 0.02)
+            for index in range(21)
+        )
         return HandFrame(
             timestamp=monotonic(),
-            hands=[DetectedHand("right", landmarks, 0.98)],
+            hands=(DetectedHand("right", landmarks, 0.98),),
             frame_width=1280,
             frame_height=720,
             annotated_frame=frame,

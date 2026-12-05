@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stepflow.local/schemas/workflow-v1.json",
+  "title": "StepFlow Workflow V1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "steps"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "version": {"const": 1},
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/step"}
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "title": {"type": "string", "minLength": 1},
+        "instruction": {"type": "string"},
+        "type": {"enum": ["instruction", "timed", "checklist"]},
+        "duration_seconds": {"type": "integer", "minimum": 1},
+        "image_path": {"type": "string", "minLength": 1},
+        "required": {"type": "boolean"},
+        "checklist_items": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "timed"}}, "required": ["type"]},
+          "then": {"required": ["duration_seconds"]},
+          "else": {"not": {"required": ["duration_seconds"]}}
+        },
+        {
+          "if": {"properties": {"type": {"const": "checklist"}}, "required": ["type"]},
+          "then": {
+            "required": ["checklist_items"],
+            "properties": {"checklist_items": {"minItems": 1}}
+          },
+          "else": {"not": {"required": ["checklist_items"]}}
+        }
+      ]
+    }
+  }
+}
