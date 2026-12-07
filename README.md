@@ -95,17 +95,20 @@ MediaPipe Hands 为每只手输出 21 个关键点。StepFlow 在这些关键点
 - 流程状态机和计时器框架；
 - SQLite 存储框架；
 - 模拟交互事件和控制台界面；
-- 一个桌面模型组装示例流程。
+- 一个桌面模型组装示例流程；
+- 分工2基于 `HandFrame` 的张开手掌、握拳、点赞和捏合识别；
+- 分工2的左右挥手轨迹识别、命令激活、保持、冷却、去重和冲突处理；
+- 分工2的空中指针映射、平滑与捏合点击；
+- 分工2独立演示、参数配置、模拟数据和28项自动化测试。
 
 目前还没有完成：
 
 - 真实 MediaPipe Hands 检测；
-- 静态和动态手势算法；
-- 空中指针和捏合点击；
+- 手势模块与真实摄像头的联调及实机识别率验收；
 - PySide6 图形界面与流程编辑器；
 - 正式语音和程序打包。
 
-因此当前运行 `main.py` 看到的是控制台模拟流程，不会打开摄像头。
+因此当前运行 `main.py` 看到的是控制台模拟流程，不会打开摄像头。分工2目前通过人工构造的标准化 `HandFrame` 独立验收，不将模拟测试结果视为真实摄像头识别率。
 
 ## 快速运行当前架构
 
@@ -119,6 +122,15 @@ python main.py
 ```powershell
 python scripts\demo_workflow.py
 ```
+
+分工2可以脱离摄像头独立演示和测试：
+
+```powershell
+python scripts\demo_interaction.py --realtime
+python scripts\test_interaction.py
+```
+
+分工2的手势规则、默认阈值和验收记录见 **[分工2交互说明及测试记录](docs/interaction-testing.md)**。
 
 程序会读取 `resources/workflows/assembly_demo.json`，依次模拟激活、下一步、完成、暂停和恢复，并把当前状态保存到 `data/stepflow.db`。
 
@@ -163,7 +175,7 @@ StepFlow/
 | 模块 | 输入 | 输出 | 主要职责 |
 |---|---|---|---|
 | `vision/` | 摄像头画面 | `HandFrame` | MediaPipe手部关键点、左右手、平滑和校准 |
-| `interaction/` | `HandFrame` | `InteractionEvent` | 静态手势、挥手、激活、冷却、空中指针和捏合 |
+| `interaction/` | `HandFrame` | `InteractionEvent` + `InteractionFeedback` | 静态手势、挥手、激活、冷却、空中指针和捏合 |
 | `workflow/` | `InteractionEvent` | `WorkflowState` | 步骤、计时、暂停、完成和流程状态 |
 | `services/` | 领域数据 | 持久化或语音输出 | SQLite、语音和历史记录 |
 | `ui/` | `WorkflowState` | 用户操作 | 编辑器、运行界面、摄像头预览和反馈 |

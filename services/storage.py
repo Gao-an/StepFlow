@@ -2,6 +2,8 @@
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from enum import Enum
 from pathlib import Path
@@ -21,9 +23,16 @@ class SQLiteStepFlowRepository:
     def __init__(self, database_path: Path) -> None:
         self.database_path = database_path
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         self.database_path.parent.mkdir(parents=True, exist_ok=True)
-        return sqlite3.connect(self.database_path)
+        connection = sqlite3.connect(self.database_path)
+        try:
+            # sqlite3's own context manager handles transactions but not closing.
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def initialize(self) -> None:
         with self._connect() as connection:
