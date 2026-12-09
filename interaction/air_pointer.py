@@ -11,6 +11,8 @@ class PointerPosition:
 
 class AirPointer:
     def __init__(self, smoothing: float = 0.35) -> None:
+        if not 0.0 < smoothing <= 1.0:
+            raise ValueError("smoothing must be in (0, 1]")
         self.smoothing = smoothing
         self._previous: PointerPosition | None = None
 

@@ -15,6 +15,7 @@ class InteractionAction(str, Enum):
     READ_STEP = "read_step"
     POINTER_MOVE = "pointer_move"
     POINTER_CLICK = "pointer_click"
+    ZOOM_IMAGE = "zoom_image"
     CANCEL = "cancel"
 
 

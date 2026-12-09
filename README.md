@@ -44,7 +44,7 @@ StepFlow 是一个基于 Python、MediaPipe 和 OpenCV 的桌面应用。用户�
 
 | 交互 | 计划用途 |
 |---|---|
-| 张开手掌并保持 | 激活命令模式，防止正常操作时误触 |
+| 张开手掌并保持 | 激活连续控制模式，防止正常操作时误触 |
 | 向右挥手 | 下一步 |
 | 向左挥手 | 上一步 |
 | 竖起大拇指 | 完成当前步骤 |
@@ -95,13 +95,18 @@ MediaPipe Hands 为每只手输出 21 个关键点。StepFlow 在这些关键点
 - 流程状态机和计时器框架；
 - SQLite 存储框架；
 - 模拟交互事件和控制台界面；
-- 一个桌面模型组装示例流程。
+- 一个桌面模型组装示例流程；
+- 静态手势、左右挥手和空中指针算法；
+- 张掌激活、手势保持、冷却和事件去重；
+- 一次激活连续执行多个命令，空闲8秒后自动退出；
+- 双手靠近或分开缩放步骤图片；
+- 摄像头测试统计报告导出。
+- 不依赖摄像头的成员二自动化测试。
 
 目前还没有完成：
 
 - 真实 MediaPipe Hands 检测；
-- 静态和动态手势算法；
-- 空中指针和捏合点击；
+- 使用真实摄像头数据进行手势阈值校准；
 - PySide6 图形界面与流程编辑器；
 - 正式语音和程序打包。
 
@@ -118,6 +123,20 @@ python main.py
 
 ```powershell
 python scripts\demo_workflow.py
+```
+
+成员二的手势算法可以在没有摄像头的情况下单独验证：
+
+```powershell
+python scripts\demo_interaction.py
+python -m unittest discover -s tests -v
+```
+
+实时摄像头验证：
+
+```powershell
+python scripts\download_hand_model.py
+python scripts\test_gestures_camera.py
 ```
 
 程序会读取 `resources/workflows/assembly_demo.json`，依次模拟激活、下一步、完成、暂停和恢复，并把当前状态保存到 `data/stepflow.db`。

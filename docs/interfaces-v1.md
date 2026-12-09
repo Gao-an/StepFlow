@@ -48,6 +48,7 @@ HandFrame(
 | `READ_STEP` | 朗读当前步骤 |
 | `POINTER_MOVE` | 移动应用内指针 |
 | `POINTER_CLICK` | 点击应用内控件 |
+| `ZOOM_IMAGE` | 双手靠近或分开，连续缩放当前步骤图片；`value` 为增量缩放倍数 |
 | `CANCEL` | 取消当前交互 |
 
 约定：
