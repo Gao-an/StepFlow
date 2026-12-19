@@ -6,6 +6,7 @@ members can replace mocks without changing the workflow or UI contracts.
 
 from config.settings import AppSettings
 from interaction.interaction_manager import DemoInteractionSource
+from services.history import SQLiteHistoryRecorder
 from services.speech import ConsoleSpeechService
 from services.storage import SQLiteStepFlowRepository
 from ui.main_window import ConsoleDemoApp
@@ -20,8 +21,15 @@ def create_demo_app() -> ConsoleDemoApp:
     repository = SQLiteStepFlowRepository(settings.database_path)
     repository.initialize()
     repository.save_workflow(workflow)
+    history = SQLiteHistoryRecorder(settings.database_path)
 
-    engine = WorkflowEngine(workflow, TimerManager())
+    engine = WorkflowEngine(
+        workflow,
+        TimerManager(),
+        repository=repository,
+        history=history,
+        auto_restore=True,
+    )
     return ConsoleDemoApp(
         engine=engine,
         interaction_source=DemoInteractionSource(),
