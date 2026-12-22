@@ -1,0 +1,36 @@
+{
+  "id": "cook_instant_noodles",
+  "name": "泡面制作示例",
+  "description": "带计时与清单的做饭流程，用于演示计时到时提醒和中断恢复。",
+  "version": 1,
+  "steps": [
+    {
+      "id": "prepare_ingredients",
+      "title": "准备材料",
+      "instruction": "确认材料和工具齐备后逐项勾选清单。",
+      "type": "checklist",
+      "checklist_items": ["方便面 1 包", "鸡蛋 1 个", "小青菜 2 棵", "汤锅与计时工具"]
+    },
+    {
+      "id": "boil_water",
+      "title": "烧水",
+      "instruction": "向锅中加约500毫升水并开火，倒计时结束前水开可先完成步骤。",
+      "type": "timed",
+      "duration_seconds": 240
+    },
+    {
+      "id": "cook_noodles",
+      "title": "下面与加料",
+      "instruction": "水开放入面饼，煮约1分钟时打入鸡蛋并放入青菜，调料包按口味加入。",
+      "type": "timed",
+      "duration_seconds": 90
+    },
+    {
+      "id": "final_confirm",
+      "title": "出锅确认",
+      "instruction": "关火加盖焖泡，逐项确认后即可出锅。",
+      "type": "checklist",
+      "checklist_items": ["面条软硬合适", "鸡蛋凝固", "汤色正常"]
+    }
+  ]
+}
