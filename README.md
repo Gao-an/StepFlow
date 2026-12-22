@@ -88,65 +88,113 @@ MediaPipe Hands 为每只手输出 21 个关键点。StepFlow 在这些关键点
 
 ## 当前完成度
 
-当前仓库是可并行开发的**架构版本**，已经完成：
+仓库已经具备可运行的核心链路：
 
 - 统一数据模型和模块接口；
-- 工作流 JSON 加载；
-- 流程状态机和计时器框架；
-- SQLite 存储框架；
-- 模拟交互事件和控制台界面；
-- 一个桌面模型组装示例流程；
-- 静态手势、左右挥手和空中指针算法；
-- 张掌激活、手势保持、冷却和事件去重；
-- 一次激活连续执行多个命令，空闲8秒后自动退出；
-- 双手靠近或分开缩放步骤图片；
-- 摄像头测试统计报告导出。
-- 不依赖摄像头的成员二自动化测试。
+- 工作流 JSON 加载与示例流程；
+- 流程状态机、计时器、暂停恢复和进度持久化；
+- SQLite 流程、状态和操作历史存储；
+- MediaPipe Hands 检测封装，支持 tasks/legacy 后端；
+- 静态手势、动态挥手、双手缩放、空中指针、激活门、保持时间、冷却和去重；
+- OpenCV 实时运行界面，可显示摄像头、关键点、当前步骤、清单、计时和手势状态；
+- 无摄像头时的键盘备用操作，保证答辩环境异常时仍可完整演示；
+- 控制台模拟入口、摄像头手势调试脚本和 80 个自动化测试。
 
-目前还没有完成：
+当前仍未完成的部分：
 
-- 真实 MediaPipe Hands 检测；
-- 使用真实摄像头数据进行手势阈值校准；
-- PySide6 图形界面与流程编辑器；
-- 正式语音和程序打包。
+- PySide6 原生桌面界面和可视化流程编辑器；
+- 流程的图形化新建、拖拽排序、删除和图片上传；
+- 安装包/可执行文件打包与更多真实摄像头阈值校准；
+- 默认启用的离线语音包（当前可通过 `--voice` 调用本机 `pyttsx3`）。
 
-因此当前运行 `main.py` 看到的是控制台模拟流程，不会打开摄像头。
+## 快速运行
 
-## 快速运行当前架构
+### 1. 安装依赖
+
+推荐使用 Python 3.11；如果本机只有较新的 Python，也可以先使用键盘模式验证业务流程。
 
 ```powershell
-cd D:\StepFlow
+cd C:\Users\Admin（无密码）\Documents\StepFlow
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Windows 下也可以直接双击：
+
+- `安装依赖并运行.bat`：自动创建虚拟环境、安装依赖并启动；
+- `运行StepFlow.bat`：依赖已经安装后直接启动。
+
+### 2. 启动图形演示
+
+```powershell
+python run_stepflow.py
+```
+
+常用参数：
+
+```powershell
+# 无摄像头/模型下载失败时，使用键盘完整演示
+python run_stepflow.py --no-camera --fresh
+
+# 选择“煮泡面”示例流程
+python run_stepflow.py --workflow cook_instant_noodles
+
+# 启用本机语音朗读
+python run_stepflow.py --voice
+
+# 只检查流程加载和进度恢复，不打开窗口
+python run_stepflow.py --check
+
+# 列出全部示例流程
+python run_stepflow.py --list
+```
+
+图形界面快捷键：
+
+| 按键 | 操作 |
+|---|---|
+| `→` 或 `D` | 下一步 |
+| `←` 或 `A` | 上一步 |
+| `Enter` / `空格` / `E` | 完成当前步骤 |
+| `T` | 启动计时 |
+| `P` | 暂停或继续 |
+| `C` | 朗读当前步骤 |
+| `R` | 重新开始当前流程 |
+| `Q` / `Esc` | 退出 |
+
+有摄像头时，手势事件和键盘事件都会进入同一个 `LiveController`，再调用既有 `WorkflowEngine`，不会形成两套业务规则。
+
+### 3. 保留的控制台入口
+
+原控制台模拟演示仍然可用：
+
+```powershell
 python main.py
-```
-
-也可以运行：
-
-```powershell
 python scripts\demo_workflow.py
-```
-
-成员二的手势算法可以在没有摄像头的情况下单独验证：
-
-```powershell
 python scripts\demo_interaction.py
-python -m unittest discover -s tests -v
 ```
 
-实时摄像头验证：
+实时摄像头算法调试：
 
 ```powershell
 python scripts\download_hand_model.py
 python scripts\test_gestures_camera.py
 ```
 
-程序会读取 `resources/workflows/assembly_demo.json`，依次模拟激活、下一步、完成、暂停和恢复，并把当前状态保存到 `data/stepflow.db`。
+运行全部自动化测试：
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+`main.py` 会读取 `resources/workflows/assembly_demo.json`，依次模拟激活、下一步、完成、暂停和恢复，并把状态保存到 `data/stepflow.db`。图形模式默认恢复上次进度；如需从第一步开始，添加 `--fresh`。
 
 ## 开发环境
 
 建议统一使用 Python 3.11：
 
 ```powershell
-cd D:\StepFlow
+cd C:\Users\Admin（无密码）\Documents\StepFlow
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -155,16 +203,20 @@ py -3.11 -m venv .venv
 主要依赖：
 
 - `mediapipe`：手部关键点检测；
-- `opencv-python`：摄像头和画面处理；
-- `PySide6`：桌面图形界面；
+- `opencv-python`：摄像头采集、画面绘制和图形运行窗口；
+- `Pillow`：中文文字绘制；
+- `PySide6`：后续原生桌面界面与流程编辑器；
 - `pyttsx3`：本地文字转语音。
 
 ## 项目结构
 
 ```text
 StepFlow/
-├─ main.py                 # 程序入口
-├─ app.py                  # 组装具体模块
+├─ main.py                 # 控制台模拟入口
+├─ run_stepflow.py         # 图形演示入口
+├─ app.py                  # 控制台模式的模块组装
+├─ 运行StepFlow.bat         # Windows 一键启动
+├─ 安装依赖并运行.bat       # Windows 依赖安装与启动
 ├─ config/                 # 全局参数
 ├─ models/                 # 跨模块数据接口
 ├─ vision/                 # 摄像头、MediaPipe、平滑和校准
