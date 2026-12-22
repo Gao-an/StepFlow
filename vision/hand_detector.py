@@ -164,8 +164,11 @@ class MediaPipeHandDetector(HandDetector):
         from mediapipe.tasks.python import vision
 
         model_path = self._ensure_model()
+        # MediaPipe's native file loader can fail on Windows paths containing
+        # non-ASCII characters. Passing the model as bytes avoids that boundary.
+        model_asset_buffer = model_path.read_bytes()
         options = vision.HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(model_path)),
+            base_options=BaseOptions(model_asset_buffer=model_asset_buffer),
             running_mode=vision.RunningMode.VIDEO,
             num_hands=self.max_num_hands,
             min_hand_detection_confidence=self.min_detection_confidence,
