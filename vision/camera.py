@@ -30,6 +30,10 @@ class OpenCVCamera(Camera):
         self._capture = cv2.VideoCapture(self.camera_id)
         if not self._capture.isOpened():
             raise RuntimeError(f"Cannot open camera {self.camera_id}")
+        # Request a wider preview when the webcam supports 720p; drivers that
+        # do not support these values simply keep their default mode.
+        self._capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        self._capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
     def read(self) -> tuple[bool, Any]:
         if self._capture is None:

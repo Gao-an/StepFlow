@@ -97,13 +97,14 @@ MediaPipe Hands 为每只手输出 21 个关键点。StepFlow 在这些关键点
 - MediaPipe Hands 检测封装，支持 tasks/legacy 后端；
 - 静态手势、动态挥手、双手缩放、空中指针、激活门、保持时间、冷却和去重；
 - OpenCV 实时运行界面，可显示摄像头、关键点、当前步骤、清单、计时和手势状态；
-- 无摄像头时的键盘备用操作，保证答辩环境异常时仍可完整演示；
-- 控制台模拟入口、摄像头手势调试脚本和 80 个自动化测试。
+- 界面底部大按钮、鼠标点击和键盘备用操作，保证无摄像头时也能完整演示；
+- 交互式流程创建命令，可生成并校验普通、计时和清单步骤 JSON；
+- 控制台模拟入口、摄像头手势调试脚本和 91 个自动化测试。
 
 当前仍未完成的部分：
 
-- PySide6 原生桌面界面和可视化流程编辑器；
-- 流程的图形化新建、拖拽排序、删除和图片上传；
+- PySide6 原生桌面界面和可视化拖拽流程编辑器；
+- 流程的图形化修改、删除、拖拽排序和图片上传（当前可通过 JSON 或命令行新建）；
 - 安装包/可执行文件打包与更多真实摄像头阈值校准；
 - 默认启用的离线语音包（当前可通过 `--voice` 调用本机 `pyttsx3`）。
 
@@ -162,9 +163,25 @@ python run_stepflow.py --list
 | `R` | 重新开始当前流程 |
 | `Q` / `Esc` | 退出 |
 
-有摄像头时，手势事件和键盘事件都会进入同一个 `LiveController`，再调用既有 `WorkflowEngine`，不会形成两套业务规则。
+有摄像头时，手势事件、鼠标按钮和键盘事件都会进入同一个 `LiveController`，再调用既有 `WorkflowEngine`，不会形成两套业务规则。
 
-### 3. 保留的控制台入口
+### 3. 创建自己的流程
+
+不想手写 JSON 时，可以运行交互式创建工具：
+
+```powershell
+python scripts\create_workflow.py
+```
+
+也可以双击 `新建流程.bat`。按提示填写流程 id、名称、步骤类型、说明、计时秒数或清单项后，会自动保存到 `resources/workflows/` 并使用正式加载器校验。
+
+运行新流程：
+
+```powershell
+python run_stepflow.py --workflow 你的流程id --fresh
+```
+
+### 4. 保留的控制台入口
 
 原控制台模拟演示仍然可用：
 
@@ -203,10 +220,11 @@ py -3.11 -m venv .venv
 主要依赖：
 
 - `mediapipe`：手部关键点检测；
-- `opencv-python`：摄像头采集、画面绘制和图形运行窗口；
+- `opencv-contrib-python`：摄像头采集、画面绘制和图形运行窗口；
 - `Pillow`：中文文字绘制；
-- `PySide6`：后续原生桌面界面与流程编辑器；
 - `pyttsx3`：本地文字转语音。
+
+`PySide6` 仅在继续开发后续原生界面/可视化编辑器时需要，已单独放在 `requirements-designer.txt`，当前演示模式默认不安装。
 
 ## 项目结构
 
@@ -217,13 +235,14 @@ StepFlow/
 ├─ app.py                  # 控制台模式的模块组装
 ├─ 运行StepFlow.bat         # Windows 一键启动
 ├─ 安装依赖并运行.bat       # Windows 依赖安装与启动
+├─ 新建流程.bat             # 交互式生成流程 JSON
 ├─ config/                 # 全局参数
 ├─ models/                 # 跨模块数据接口
 ├─ vision/                 # 摄像头、MediaPipe、平滑和校准
 ├─ interaction/            # 手势、空中指针、激活和冷却
-├─ workflow/               # 流程状态机、计时器和JSON加载
+├─ workflow/               # 流程状态机、计时器、JSON加载与构建
 ├─ services/               # SQLite、语音和历史记录
-├─ ui/                     # 运行界面和流程编辑器
+├─ ui/                     # OpenCV运行界面、控制器和组件
 ├─ resources/              # 示例流程、图片和声音
 ├─ scripts/                # 独立调试脚本
 └─ docs/                   # 团队协作与设计文档

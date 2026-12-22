@@ -150,7 +150,7 @@ def run_camera(
         )
     )
     options = mp.tasks.vision.HandLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(model_path)),
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=model_path.read_bytes()),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
         num_hands=2,
         min_hand_detection_confidence=settings.min_hand_confidence,

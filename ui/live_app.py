@@ -38,13 +38,16 @@ from ui.chinese_text import (  # noqa: E402
 )
 from ui.live_controller import GATE_LABELS_ZH, LiveController  # noqa: E402
 from ui.runtime_view import format_state  # noqa: E402
+from ui.widgets import button_row, find_button  # noqa: E402
 from workflow.timer_manager import TimerManager  # noqa: E402
 from workflow.workflow_engine import WorkflowEngine  # noqa: E402
 from workflow.workflow_loader import load_workflow  # noqa: E402
 
 
-WINDOW_NAME = "StepFlow · 手势分步助手"
+WINDOW_NAME = "StepFlow - Gesture Guide"
 WIDTH, HEIGHT = 1600, 900
+DISPLAY_WIDTH, DISPLAY_HEIGHT = 1200, 675
+CAMERA_BOX = (40, 142, 888, 570)
 
 HAND_CONNECTIONS = (
     (0, 1), (1, 2), (2, 3), (3, 4),
@@ -76,6 +79,16 @@ GESTURE_ZH = {
     "swipe_right": "向右挥手",
     "two_hand_zoom": "双手缩放",
 }
+
+BUTTON_SPECS = [
+    (ord("a"), "上一步"),
+    (ord("d"), "下一步"),
+    (13, "完成"),
+    (ord("t"), "计时"),
+    (ord("p"), "暂停"),
+    (ord("c"), "朗读"),
+    (ord("r"), "重开"),
+]
 
 
 def resolve_workflow(value: str | None, settings: AppSettings) -> Path:
@@ -167,6 +180,56 @@ def format_seconds(value: float | None) -> str:
     return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
 
+def enable_windows_dpi_awareness() -> None:
+    """Prevent Windows bitmap stretching and coordinate virtualization."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+
+def display_size_for_work_area(work_w: int, work_h: int) -> tuple[int, int]:
+    """Calculate a large initial window for high-DPI Windows displays."""
+    if work_w <= 320 or work_h <= 240:
+        return DISPLAY_WIDTH, DISPLAY_HEIGHT
+    # The 2.0 cap keeps 4K screens usable while allowing 200% scaled laptops
+    # to show the interface at approximately its intended physical size.
+    scale = min(2.0, (work_w - 40) / WIDTH, (work_h - 96) / HEIGHT)
+    scale = max(0.72, scale)
+    return int(WIDTH * scale), int(HEIGHT * scale)
+
+
+def fit_display_size() -> tuple[int, int]:
+    """Fit the 16:9 canvas into the real Windows work area."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Rect(ctypes.Structure):
+            _fields_ = [
+                ("left", wintypes.LONG),
+                ("top", wintypes.LONG),
+                ("right", wintypes.LONG),
+                ("bottom", wintypes.LONG),
+            ]
+
+        rect = Rect()
+        ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0)
+        return display_size_for_work_area(
+            rect.right - rect.left,
+            rect.bottom - rect.top,
+        )
+    except Exception:
+        return DISPLAY_WIDTH, DISPLAY_HEIGHT
+
+
 def fit_frame(frame, box_w: int, box_h: int):
     import cv2
 
@@ -174,6 +237,19 @@ def fit_frame(frame, box_w: int, box_h: int):
     scale = min(box_w / w, box_h / h)
     new_w, new_h = max(1, int(w * scale)), max(1, int(h * scale))
     return cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+
+
+def cover_frame(frame, box_w: int, box_h: int):
+    """Resize and center-crop a frame so it fills the whole preview box."""
+    import cv2
+
+    h, w = frame.shape[:2]
+    scale = max(box_w / w, box_h / h)
+    new_w, new_h = max(box_w, int(w * scale)), max(box_h, int(h * scale))
+    resized = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_AREA)
+    x_off = max(0, (new_w - box_w) // 2)
+    y_off = max(0, (new_h - box_h) // 2)
+    return resized[y_off:y_off + box_h, x_off:x_off + box_w]
 
 
 def draw_hand_skeleton(frame, hand) -> None:
@@ -205,7 +281,15 @@ def load_step_image(step, max_w: int, max_h: int):
     return bgr_to_pil(image)
 
 
-def render_window(canvas_bgr, controller: LiveController, camera_status: str, fps: float):
+def render_window(
+    canvas_bgr,
+    controller: LiveController,
+    camera_status: str,
+    fps: float,
+    layout: dict | None = None,
+    mouse_pos: tuple[int, int] | None = None,
+    camera_frame=None,
+):
     from PIL import Image
 
     state = controller.engine.state()
@@ -243,12 +327,51 @@ def render_window(canvas_bgr, controller: LiveController, camera_status: str, fp
     rounded_rectangle(draw, (1320, 20, 1568, 58), 18, panel_2)
     draw.text((1350, 27), f"状态：{status_text}", font=fonts["number"], fill=status_color)
 
-    # Left camera card.
+    # Left camera card. The video frame is pasted after the card background;
+    # otherwise the opaque rounded panel would cover the camera image.
     rounded_rectangle(draw, (24, 96, 904, 650), 18, panel)
     draw.text((48, 112), "摄像头预览", font=fonts["h2"], fill=text)
     draw.text((760, 119), f"{fps:4.1f} FPS", font=fonts["small"], fill=muted)
-    if camera_status:
-        draw_wrapped(draw, (48, 330), camera_status, fonts["body"], muted, 800)
+
+    video_x1, video_y1, video_x2, video_y2 = CAMERA_BOX
+    video_w = video_x2 - video_x1
+    video_h = video_y2 - video_y1
+    rounded_rectangle(draw, CAMERA_BOX, 14, (9, 13, 19))
+    if camera_frame is not None:
+        preview = cover_frame(camera_frame, video_w, video_h)
+        preview_image = bgr_to_pil(preview)
+        image.paste(preview_image, (video_x1, video_y1))
+    else:
+        message = camera_status or "正在启动摄像头…"
+        draw_wrapped(
+            draw,
+            (video_x1 + 32, 286),
+            message,
+            fonts["body"],
+            muted,
+            video_w - 64,
+            line_spacing=8,
+        )
+
+    # Mouse/touch-friendly fallback controls.
+    rounded_rectangle(draw, (40, 586, 888, 642), 14, (23, 30, 40))
+    buttons = button_row(BUTTON_SPECS, 48, 594, 832, height=40, gap=8)
+    if layout is not None:
+        layout["buttons"] = buttons
+    for button in buttons:
+        hovered = mouse_pos is not None and button.contains(*mouse_pos)
+        fill = accent if hovered else panel_2
+        rounded_rectangle(draw, button.rect, 12, fill)
+        x1, y1, x2, y2 = button.rect
+        bbox = draw.textbbox((0, 0), button.label, font=fonts["small"])
+        text_w = bbox[2] - bbox[0]
+        text_h = bbox[3] - bbox[1]
+        draw.text(
+            (x1 + (x2 - x1 - text_w) / 2, y1 + (y2 - y1 - text_h) / 2 - 2),
+            button.label,
+            font=fonts["small"],
+            fill=text,
+        )
 
     # Gesture status card.
     rounded_rectangle(draw, (24, 670, 904, 864), 18, panel)
@@ -273,7 +396,7 @@ def render_window(canvas_bgr, controller: LiveController, camera_status: str, fp
             font=fonts["small"],
             fill=muted,
         )
-    draw.text((48, 833), "键盘：→/D 下一步  ←/A 上一步  Enter 完成  T 计时  P 暂停  C 朗读  R 重开",
+    draw.text((48, 833), "也可点击预览区底部按钮；键盘：→ 下一步  ← 上一步  Enter 完成  T 计时  P 暂停",
               font=fonts["small"], fill=muted)
 
     # Right workflow card.
@@ -332,7 +455,7 @@ def render_window(canvas_bgr, controller: LiveController, camera_status: str, fp
         image.paste(overlay, (0, 0), overlay)
         draw = ImageDrawShim(image)
         draw.text((610, 390), "流程已完成", font=load_font(52, True), fill=(255, 255, 255))
-        draw.text((560, 462), "按 R 重新开始，或按 Q 退出", font=fonts["body"], fill=(220, 230, 240))
+        draw.text((520, 462), "点击“重开”或按 R 重新开始，按 Q 退出", font=fonts["body"], fill=(220, 230, 240))
 
     return pil_to_bgr(image)
 
@@ -353,6 +476,10 @@ class ImageDrawShim:
 def run_app(args: argparse.Namespace, settings: AppSettings) -> int:
     import cv2
     import numpy as np
+
+    enable_windows_dpi_awareness()
+    display_width, display_height = fit_display_size()
+    display_size = {"width": display_width, "height": display_height}
 
     workflow_path = resolve_workflow(args.workflow, settings)
     engine = build_engine(workflow_path, settings, restore=not args.fresh)
@@ -388,22 +515,35 @@ def run_app(args: argparse.Namespace, settings: AppSettings) -> int:
             detector = None
             camera = None
 
-    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
-    cv2.resizeWindow(WINDOW_NAME, WIDTH, HEIGHT)
-    last_time = time.monotonic()
+    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_AUTOSIZE)
+    cv2.resizeWindow(WINDOW_NAME, display_width, display_height)
+
+    layout: dict = {"buttons": []}
+    mouse_state: dict = {"position": None, "clicks": []}
+
+    def on_mouse(event, x, y, _flags, _param) -> None:
+        # The window shows a scaled image, while hit rectangles use the
+        # original 1600x900 render coordinates.
+        render_x = int(x * WIDTH / display_size["width"])
+        render_y = int(y * HEIGHT / display_size["height"])
+        mouse_state["position"] = (render_x, render_y)
+        if event == cv2.EVENT_LBUTTONDOWN:
+            button = find_button(layout["buttons"], render_x, render_y)
+            if button is not None:
+                mouse_state["clicks"].append(button.key)
+
+    cv2.setMouseCallback(WINDOW_NAME, on_mouse)
+
     fps = 0.0
+    fps_frame_count = 0
+    fps_started_at = time.monotonic()
     frames = 0
+    window_positioned = False
 
     try:
         while True:
-            now = time.monotonic()
-            dt = now - last_time
-            last_time = now
-            if dt > 0:
-                fps = 0.9 * fps + 0.1 * (1.0 / dt) if fps else 1.0 / dt
-
-            canvas = np.full((HEIGHT, WIDTH, 3), (29, 22, 17), dtype=np.uint8)
-            frame = None
+            canvas = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
+            camera_frame = None
             if camera is not None:
                 ok, frame = camera.read()
                 if not ok:
@@ -411,35 +551,44 @@ def run_app(args: argparse.Namespace, settings: AppSettings) -> int:
                     camera.close()
                     camera = None
                 else:
-                    hand_frame = detector.detect(frame) if detector is not None else None
-                    if hand_frame is not None:
-                        controller.process_hand_frame(hand_frame)
-                        frame = fit_frame(frame, 856, 520)
-                        for hand in hand_frame.hands:
-                            # Landmarks are normalized to the original frame; map to resized.
-                            h0, w0 = hand_frame.frame_height, hand_frame.frame_width
-                            scale = min(856 / w0, 520 / h0)
-                            new_w, new_h = int(w0 * scale), int(h0 * scale)
-                            resized = frame
-                            points = [
-                                (int(p.x * new_w), int(p.y * new_h))
-                                for p in hand.landmarks
-                            ]
-                            for start, end in HAND_CONNECTIONS:
-                                cv2.line(resized, points[start], points[end],
-                                         (92, 214, 138), 2, cv2.LINE_AA)
-                            for x, y in points:
-                                cv2.circle(resized, (x, y), 3, (255, 176, 74), -1, cv2.LINE_AA)
-                        y_off = 140 + max(0, (520 - frame.shape[0]) // 2)
-                        x_off = 48 + max(0, (856 - frame.shape[1]) // 2)
-                        canvas[y_off:y_off + frame.shape[0],
-                               x_off:x_off + frame.shape[1]] = frame
+                    camera_status = ""
+                    if detector is not None:
+                        try:
+                            hand_frame = detector.detect(frame)
+                        except Exception:
+                            # A single bad frame should not freeze the preview.
+                            hand_frame = None
+                        if hand_frame is not None:
+                            controller.process_hand_frame(hand_frame)
+                            for hand in hand_frame.hands:
+                                draw_hand_skeleton(frame, hand)
+                    camera_frame = frame
 
             if controller.poll_timer_alarm():
                 play_timer_alarm()
 
-            rendered = render_window(canvas, controller, camera_status, fps)
-            cv2.imshow(WINDOW_NAME, rendered)
+            while mouse_state["clicks"]:
+                controller.handle_key(mouse_state["clicks"].pop(0))
+
+            rendered = render_window(
+                canvas,
+                controller,
+                camera_status,
+                fps,
+                layout=layout,
+                mouse_pos=mouse_state["position"],
+                camera_frame=camera_frame,
+            )
+            interpolation = cv2.INTER_AREA if display_width <= WIDTH else cv2.INTER_CUBIC
+            display_frame = cv2.resize(
+                rendered,
+                (display_width, display_height),
+                interpolation=interpolation,
+            )
+            cv2.imshow(WINDOW_NAME, display_frame)
+            if not window_positioned:
+                cv2.moveWindow(WINDOW_NAME, 0, 0)
+                window_positioned = True
             key = cv2.waitKeyEx(20)
             if key != -1 and not controller.handle_key(key):
                 break
@@ -447,6 +596,12 @@ def run_app(args: argparse.Namespace, settings: AppSettings) -> int:
                 break
 
             frames += 1
+            fps_frame_count += 1
+            fps_elapsed = time.monotonic() - fps_started_at
+            if fps_elapsed >= 0.5:
+                fps = fps_frame_count / fps_elapsed
+                fps_frame_count = 0
+                fps_started_at = time.monotonic()
             if args.max_frames and frames >= args.max_frames:
                 break
     finally:
